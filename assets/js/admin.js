@@ -167,7 +167,11 @@
         update();
     })();
 
-    /* ------------------------------------------------------- Video upload helper */
+    /* ------------------------------------------------------- Video upload helper
+       Selecting a video file posts the form over XHR so the admin sees real
+       upload progress (percentage, transferred size, speed) plus a processing
+       state while the server saves the episode. Without JS or XHR the form
+       falls back to a normal multipart submit. */
     (function () {
         var inputs = $$('input[type="file"][data-video-file]');
         if (!inputs.length) { return; }
@@ -179,12 +183,35 @@
             return bytes + ' B';
         }
 
+        function showErrors(formEl, messages) {
+            var old = $('[data-upload-errors]');
+            if (old && old.parentNode) { old.parentNode.removeChild(old); }
+            var box = document.createElement('div');
+            box.className = 'alert alert-error alert-block';
+            box.setAttribute('role', 'alert');
+            box.setAttribute('data-upload-errors', '');
+            var title = document.createElement('strong');
+            title.textContent = 'Please fix the following:';
+            box.appendChild(title);
+            var list = document.createElement('ul');
+            messages.forEach(function (text) {
+                var li = document.createElement('li');
+                li.textContent = text;
+                list.appendChild(li);
+            });
+            box.appendChild(list);
+            if (formEl && formEl.parentNode) { formEl.parentNode.insertBefore(box, formEl); }
+            if (box.scrollIntoView) { box.scrollIntoView({ block: 'center' }); }
+        }
+
         inputs.forEach(function (input) {
             var form = input.form;
             var info = (form && $('[data-video-file-info]', form)) || $('[data-video-file-info]');
             var maxBytes = parseInt(input.getAttribute('data-max-bytes') || '0', 10);
             var maxLabel = input.getAttribute('data-max-label') || '';
             var defaultText = info ? info.textContent : '';
+            var uploading = false;
+            var hideTimer = null;
 
             function refresh() {
                 var file = input.files && input.files[0];
@@ -207,17 +234,154 @@
             }
 
             input.addEventListener('change', refresh);
-            if (form) {
-                form.addEventListener('submit', function (event) {
-                    var file = input.files && input.files[0];
-                    if (file && maxBytes > 0 && file.size > maxBytes) {
-                        event.preventDefault();
-                        refresh();
-                        if (info && info.scrollIntoView) { info.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
-                        input.reportValidity();
+            if (!form) { return; }
+
+            function beginUpload(file) {
+                var hud = $('[data-upload-progress]');
+                if (!hud) { return false; }
+                var labelEl = $('[data-upload-progress-label]', hud);
+                var pctEl = $('[data-upload-progress-pct]', hud);
+                var barEl = $('[data-upload-progress-bar]', hud);
+                var trackEl = $('[data-upload-progress-track]', hud);
+                var metaEl = $('[data-upload-progress-meta]', hud);
+                var submitButtons = $$('button[type="submit"]', form);
+                if (form.id) { submitButtons = submitButtons.concat($$('button[form="' + form.id + '"]')); }
+                var finished = false;
+                var lastLoaded = 0;
+                var lastTime = 0;
+                var speed = 0;
+
+                function setPct(pct, label) {
+                    pct = Math.max(0, Math.min(100, Math.round(pct)));
+                    if (pctEl) { pctEl.textContent = pct + '%'; }
+                    if (barEl) { barEl.style.width = pct + '%'; }
+                    if (trackEl) { trackEl.setAttribute('aria-valuenow', String(pct)); }
+                    if (labelEl && label) { labelEl.textContent = label; }
+                }
+
+                function onBeforeUnload(event) {
+                    event.preventDefault();
+                    event.returnValue = '';
+                    return '';
+                }
+
+                function end() {
+                    if (finished) { return; }
+                    finished = true;
+                    uploading = false;
+                    window.removeEventListener('beforeunload', onBeforeUnload);
+                    submitButtons.forEach(function (btn) { btn.disabled = false; });
+                    form.classList.remove('is-uploading');
+                }
+
+                function fail(label, message) {
+                    if (finished) { return; }
+                    end();
+                    hud.classList.remove('is-processing');
+                    hud.classList.add('is-error');
+                    setPct(0, label);
+                    if (metaEl) { metaEl.textContent = message; }
+                    if (hideTimer) { window.clearTimeout(hideTimer); }
+                    hideTimer = window.setTimeout(function () {
+                        if (!uploading) { hud.hidden = true; hud.classList.remove('is-error'); }
+                    }, 8000);
+                }
+
+                uploading = true;
+                if (hideTimer) { window.clearTimeout(hideTimer); hideTimer = null; }
+                submitButtons.forEach(function (btn) { btn.disabled = true; });
+                form.classList.add('is-uploading');
+                hud.hidden = false;
+                hud.classList.remove('is-error', 'is-processing');
+                setPct(0, 'Uploading ' + file.name + '…');
+                if (metaEl) { metaEl.textContent = formatBytes(file.size) + ' · starting…'; }
+                window.addEventListener('beforeunload', onBeforeUnload);
+
+                var xhr = new XMLHttpRequest();
+                xhr.open('POST', form.getAttribute('action') || window.location.href, true);
+                xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                xhr.setRequestHeader('Accept', 'application/json');
+
+                xhr.upload.addEventListener('progress', function (event) {
+                    if (finished || !event.lengthComputable || !event.total) { return; }
+                    var now = new Date().getTime();
+                    if (lastTime && event.loaded > lastLoaded) {
+                        var instant = ((event.loaded - lastLoaded) * 1000) / Math.max(1, now - lastTime);
+                        speed = speed > 0 ? (speed * 0.7 + instant * 0.3) : instant;
+                    }
+                    lastLoaded = event.loaded;
+                    lastTime = now;
+                    var ratio = event.loaded / event.total;
+                    // Hold at 99% until the final chunk is acknowledged.
+                    setPct(ratio >= 1 ? 100 : Math.min(99, Math.floor(ratio * 100)), 'Uploading ' + file.name + '…');
+                    if (metaEl) {
+                        var parts = [formatBytes(event.loaded) + ' of ' + formatBytes(event.total)];
+                        if (speed > 0) { parts.push(formatBytes(Math.round(speed)) + '/s'); }
+                        metaEl.textContent = parts.join(' · ');
                     }
                 });
+
+                xhr.upload.addEventListener('load', function () {
+                    if (finished) { return; }
+                    hud.classList.add('is-processing');
+                    setPct(100, 'Upload complete — saving the episode…');
+                    if (metaEl) { metaEl.textContent = 'Saving on the server. Large films can take a moment.'; }
+                });
+
+                xhr.addEventListener('load', function () {
+                    if (finished) { return; }
+                    var data = null;
+                    try { data = JSON.parse(xhr.responseText); } catch (err) { data = null; }
+                    if (xhr.status === 419) {
+                        fail('Session expired', 'Your session expired while uploading. Reload the page, sign in again and retry.');
+                        return;
+                    }
+                    if (!data || typeof data !== 'object') {
+                        fail('Not saved', 'The server returned an unexpected response (' + xhr.status + '). Your video was not saved.');
+                        return;
+                    }
+                    if (data.ok) {
+                        setPct(100, 'Saved — opening the episode…');
+                        if (metaEl) { metaEl.textContent = 'Redirecting…'; }
+                        end();
+                        window.location.assign(data.redirect || window.location.href);
+                        return;
+                    }
+                    var list = Array.isArray(data.errors) && data.errors.length ? data.errors : ['The episode could not be saved.'];
+                    fail('Not saved', 'The episode was not saved. Fix the messages above and save again.');
+                    showErrors(form, list);
+                });
+
+                xhr.addEventListener('error', function () {
+                    fail('Upload failed', 'The upload failed — check your connection and try again.');
+                });
+                xhr.addEventListener('abort', function () {
+                    fail('Upload cancelled', 'The upload was cancelled.');
+                });
+                xhr.addEventListener('timeout', function () {
+                    fail('Upload timed out', 'The upload timed out. Try a smaller file or a faster connection.');
+                });
+
+                xhr.send(new FormData(form));
+                return true;
             }
+
+            form.addEventListener('submit', function (event) {
+                var file = input.files && input.files[0];
+                if (file && maxBytes > 0 && file.size > maxBytes) {
+                    event.preventDefault();
+                    refresh();
+                    if (info && info.scrollIntoView) { info.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+                    input.reportValidity();
+                    return;
+                }
+                if (uploading) {
+                    event.preventDefault();
+                    return;
+                }
+                if (!file || !window.FormData || !window.XMLHttpRequest) { return; }
+                if (beginUpload(file)) { event.preventDefault(); }
+            });
         });
     })();
 })();

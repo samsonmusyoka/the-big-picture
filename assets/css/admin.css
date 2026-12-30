@@ -811,3 +811,99 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: 6px; font-
 }
 .field-hint.is-warning { color: var(--danger); }
 .field-hint code { color: var(--slate); }
+
+/* ---------------------------------------------------------------------------
+   Video upload progress HUD
+   ------------------------------------------------------------------------- */
+.upload-hud {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 300;
+    width: min(560px, calc(100vw - 32px));
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 16px 18px;
+    border-radius: var(--radius);
+    border: 1px solid var(--line-strong);
+    background: rgba(11, 22, 32, .97);
+    box-shadow: 0 26px 70px -22px rgba(0, 0, 0, .95), 0 1px 0 rgba(255, 255, 255, .04) inset;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+.upload-hud[hidden] { display: none; }
+.upload-hud-icon {
+    flex: none;
+    width: 42px; height: 42px;
+    display: grid; place-items: center;
+    border-radius: 12px;
+    color: var(--gold);
+    background: var(--gold-soft);
+    border: 1px solid rgba(238, 185, 69, .35);
+}
+.upload-hud-body { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.upload-hud-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.upload-hud-label {
+    font-family: var(--font-head);
+    font-weight: 700; font-size: .9rem; color: var(--white);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.upload-hud-pct {
+    font-family: var(--font-head); font-weight: 800; font-size: .95rem;
+    color: var(--gold); font-variant-numeric: tabular-nums; flex: none;
+}
+.upload-hud-track {
+    height: 8px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, .08);
+    border: 1px solid var(--line);
+}
+.upload-hud-bar {
+    width: 0;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--gold-deep), var(--gold) 55%, var(--gold-bright));
+    box-shadow: 0 0 18px rgba(238, 185, 69, .45);
+    transition: width .18s linear;
+}
+.upload-hud.is-processing .upload-hud-bar {
+    background-color: var(--gold);
+    background-image: linear-gradient(110deg, rgba(255, 255, 255, .32) 25%, transparent 25%, transparent 50%, rgba(255, 255, 255, .32) 50%, rgba(255, 255, 255, .32) 75%, transparent 75%);
+    background-size: 28px 28px;
+    animation: upload-stripes .9s linear infinite;
+}
+@keyframes upload-stripes {
+    from { background-position: 0 0; }
+    to { background-position: 28px 0; }
+}
+.upload-hud-meta {
+    margin: 0;
+    font-size: .78rem;
+    color: var(--slate-dim);
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}
+.upload-hud.is-error { border-color: rgba(255, 123, 107, .5); }
+.upload-hud.is-error .upload-hud-icon {
+    color: var(--danger);
+    background: rgba(255, 123, 107, .12);
+    border-color: rgba(255, 123, 107, .4);
+}
+.upload-hud.is-error .upload-hud-pct { color: var(--danger); }
+.upload-hud.is-error .upload-hud-bar {
+    width: 100% !important;
+    background: var(--danger);
+    box-shadow: none;
+    opacity: .45;
+}
+@media (prefers-reduced-motion: reduce) {
+    .upload-hud-bar { transition: none; }
+    .upload-hud.is-processing .upload-hud-bar { animation: none; }
+}
+@media (max-width: 600px) {
+    .upload-hud { bottom: 12px; padding: 14px; gap: 12px; }
+    .upload-hud-icon { width: 36px; height: 36px; }
+}

@@ -180,3 +180,24 @@ function admin_redirect(string $path): never
 {
     redirect('/admin/' . ltrim($path, '/'));
 }
+
+/** True when the current admin request expects a JSON response (XHR form uploads). */
+function admin_wants_json(): bool
+{
+    if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest') {
+        return true;
+    }
+    return str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
+}
+
+/** Send a JSON response and stop. */
+function admin_json(array $payload, int $status = 200): never
+{
+    if (!headers_sent()) {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+    }
+    echo json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit;
+}

@@ -37,6 +37,15 @@ $form = [
 ];
 $errors = [];
 
+// XHR submissions (video upload with progress) expect JSON instead of redirects.
+$wantsJson = is_post() && admin_wants_json();
+$redirectAfterSave = static function (string $target) use ($wantsJson): never {
+    if ($wantsJson) {
+        admin_json(['ok' => true, 'redirect' => admin_url($target)]);
+    }
+    admin_redirect($target);
+};
+
 // When a video exceeds post_max_size PHP discards $_POST and $_FILES entirely,
 // so detect it up front and explain what happened instead of failing CSRF.
 $postMax = ini_size_bytes((string) ini_get('post_max_size'));
@@ -143,6 +152,19 @@ if (is_post() && !$postTooLarge) {
         $form['video_url'] = '';
     }
 
+    // Never leave freshly uploaded files on disk when the form has errors.
+    if ($errors) {
+        $existingThumb = (string) ($episode['thumbnail'] ?? '');
+        if ($upload['ok'] && $upload['path'] !== '' && $upload['path'] !== $existingThumb && str_starts_with($upload['path'], 'assets/uploads/')) {
+            @unlink(ROOT_PATH . '/' . $upload['path']);
+            $form['thumbnail'] = $existingThumb;
+        }
+        if ($videoUpload['ok'] && $videoUpload['path'] !== '' && is_local_video_path($videoUpload['path'])) {
+            delete_local_video($videoUpload['path']);
+            $form['video_url'] = (string) ($episode['video_url'] ?? '');
+        }
+    }
+
     if (!$errors) {
         $slug = unique_slug($pdo, 'episodes', $form['slug'] !== '' ? $form['slug'] : $form['title'], $isEdit ? $id : 0);
         $provider = 'youtube';
@@ -193,7 +215,7 @@ if (is_post() && !$postTooLarge) {
                 $pdo->prepare($sql)->execute($params);
                 $id = (int) $pdo->lastInsertId();
                 flash('success', 'Episode created. Add chapters and sources next.');
-                admin_redirect('episode-edit.php?id=' . $id . '&saved=1');
+                $redirectAfterSave('episode-edit.php?id=' . $id . '&saved=1');
             }
 
             // Clean up a replaced or removed upload once it is no longer referenced.
@@ -205,12 +227,16 @@ if (is_post() && !$postTooLarge) {
                     delete_local_video($oldVideo);
                 }
             }
-            admin_redirect('episode-edit.php?id=' . $id . '&saved=1');
+            $redirectAfterSave('episode-edit.php?id=' . $id . '&saved=1');
         } catch (Throwable $e) {
             error_log('[TBP] Episode save failed: ' . $e->getMessage());
             $errors[] = 'The episode could not be saved because of a database error.';
         }
     }
+}
+
+if ($wantsJson && $errors) {
+    admin_json(['ok' => false, 'errors' => array_values($errors)], 422);
 }
 
 $videoUploadLimit = video_upload_limit();
@@ -395,5 +421,21 @@ require __DIR__ . '/includes/header.php';
         <button type="submit" class="btn btn-primary btn-large">Save episode</button>
     </div>
 </form>
+
+<div class="upload-hud" data-upload-progress hidden role="status" aria-live="polite">
+    <span class="upload-hud-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+    </span>
+    <div class="upload-hud-body">
+        <div class="upload-hud-head">
+            <span class="upload-hud-label" data-upload-progress-label>Uploading video…</span>
+            <span class="upload-hud-pct" data-upload-progress-pct>0%</span>
+        </div>
+        <div class="upload-hud-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-upload-progress-track>
+            <div class="upload-hud-bar" data-upload-progress-bar></div>
+        </div>
+        <p class="upload-hud-meta" data-upload-progress-meta></p>
+    </div>
+</div>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>
