@@ -134,7 +134,7 @@ RewriteRule ^article/old-slug$ /explainers [R=301,L,NC]
 - Verify after deploy: `curl -sI https://YOUR-DOMAIN/OLD-PATH | head -n 5`.
 
 Also listed for removal or replacement:
-- The seeded `announcement` bar text (edit in **Admin → Site settings** or clear it).
+- The seeded demo entries in **Admin → Announcements** (the bar, scheduled popup and draft banner) and the legacy `announcement` fallback text in **Admin → Site settings** — publish only real notices, and set an end date so temporary messages expire on their own.
 - Placeholder social URLs, Patreon and Buy Me a Coffee links.
 
 ## 8. Post-launch monitoring

@@ -35,7 +35,7 @@ function admin_can(string $capability): bool
     $role = admin_user()['role'] ?? '';
     $matrix = [
         'super_admin' => ['*'],
-        'editor' => ['dashboard', 'episodes', 'articles', 'categories', 'social', 'messages', 'subscribers'],
+        'editor' => ['dashboard', 'episodes', 'articles', 'categories', 'announcements', 'social', 'messages', 'subscribers'],
         'shop_manager' => ['dashboard', 'products', 'orders'],
     ];
     $allowed = $matrix[$role] ?? [];

@@ -64,6 +64,7 @@ function admin_icon(string $name): string
         'mail' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
         'users' => '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.4-3.5 2.7-5.5 6-5.5s5.6 2 6 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6c2.7.2 4.5 1.9 5 4.8"/>',
         'share' => '<circle cx="6" cy="12" r="2.5"/><circle cx="17" cy="5.5" r="2.5"/><circle cx="17" cy="18.5" r="2.5"/><path d="m8.2 10.9 6.6-4.2M8.2 13.1l6.6 4.2"/>',
+        'megaphone' => '<path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1Z"/><path d="M16 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>',
         'settings' => '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1h.2a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.5 1Z"/>',
         'user' => '<circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.2 3.5-6.5 8-6.5s7.4 2.3 8 6.5"/>',
         'logout' => '<path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5"/><path d="M15 8l4 4-4 4M19 12H9"/>',
@@ -118,7 +119,7 @@ function password_strength_error(string $password): string
 /** Fetch a single row by id from a whitelisted table. */
 function admin_find(PDO $pdo, string $table, int $id): ?array
 {
-    $allowed = ['episodes', 'articles', 'categories', 'article_categories', 'products', 'orders', 'contact_messages', 'social_links'];
+    $allowed = ['episodes', 'articles', 'categories', 'article_categories', 'products', 'orders', 'contact_messages', 'social_links', 'announcements'];
     if (!in_array($table, $allowed, true)) {
         return null;
     }
@@ -126,6 +127,52 @@ function admin_find(PDO $pdo, string $table, int $id): ?array
     $stmt->execute([':id' => $id]);
     $row = $stmt->fetch();
     return $row ?: null;
+}
+
+/* -------------------------------------------------------------------------
+ * Announcements
+ * ---------------------------------------------------------------------- */
+
+/** Lifecycle badge for an announcement: live | scheduled | expired | draft. */
+function announcement_state_badge(string $state): string
+{
+    $map = [
+        'live' => ['success', 'Live now'],
+        'scheduled' => ['info', 'Scheduled'],
+        'expired' => ['muted', 'Expired'],
+        'draft' => ['muted', 'Draft'],
+    ];
+    $entry = $map[$state] ?? ['muted', ucfirst($state)];
+    return '<span class="badge badge-' . e($entry[0]) . '">' . e($entry[1]) . '</span>';
+}
+
+/** Parse a datetime-local value ("YYYY-MM-DDTHH:MM") to "YYYY-MM-DD HH:MM:SS". Empty → null, invalid → false. */
+function parse_datetime_local(string $value): string|false|null
+{
+    $value = trim($value);
+    if ($value === '') {
+        return null;
+    }
+    foreach (['Y-m-d\TH:i', 'Y-m-d\TH:i:s', 'Y-m-d H:i', 'Y-m-d H:i:s'] as $format) {
+        $dt = DateTimeImmutable::createFromFormat($format, $value);
+        if ($dt !== false && $dt->format($format) === $value) {
+            return $dt->format('Y-m-d H:i:s');
+        }
+    }
+    return false;
+}
+
+/** Format a stored DATETIME for a datetime-local input ("YYYY-MM-DDTHH:MM"). */
+function datetime_local_value(?string $value): string
+{
+    if ($value === null || trim($value) === '') {
+        return '';
+    }
+    try {
+        return (new DateTimeImmutable($value))->format('Y-m-d\TH:i');
+    } catch (Throwable) {
+        return '';
+    }
 }
 
 /** Redirect back to an admin page after a mutation. */

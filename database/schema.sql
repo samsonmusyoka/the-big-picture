@@ -339,6 +339,35 @@ CREATE TABLE social_links (
   KEY idx_social_active_order (is_active, display_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ------------------------------------------------------------
+-- Website announcements (Admin → Announcements)
+-- Shown on the public site while status = 'published' and NOW() is
+-- inside [starts_at, ends_at] (either bound may be NULL = open-ended).
+-- ------------------------------------------------------------
+CREATE TABLE announcements (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  title VARCHAR(160) NOT NULL,
+  message TEXT NOT NULL,
+  category VARCHAR(20) NOT NULL DEFAULT 'general',
+  display_type VARCHAR(20) NOT NULL DEFAULT 'bar',
+  tone VARCHAR(20) NOT NULL DEFAULT 'gold',
+  link_label VARCHAR(80) NOT NULL DEFAULT '',
+  link_url VARCHAR(500) NOT NULL DEFAULT '',
+  starts_at DATETIME NULL DEFAULT NULL,
+  ends_at DATETIME NULL DEFAULT NULL,
+  priority SMALLINT NOT NULL DEFAULT 0,
+  is_dismissible TINYINT(1) NOT NULL DEFAULT 1,
+  status VARCHAR(20) NOT NULL DEFAULT 'draft',
+  created_by INT UNSIGNED NULL DEFAULT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_announcements_live (status, starts_at, ends_at),
+  KEY idx_announcements_display (display_type, priority),
+  KEY idx_announcements_creator (created_by),
+  CONSTRAINT fk_announcements_creator FOREIGN KEY (created_by) REFERENCES admin_users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE site_settings (
   setting_key VARCHAR(100) NOT NULL,
   setting_value TEXT NULL,

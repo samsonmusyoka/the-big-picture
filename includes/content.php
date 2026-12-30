@@ -335,3 +335,136 @@ function product_category_label(string $category): string
 {
     return $category;
 }
+
+/* -------------------------------------------------------------------------
+ * Announcements (site-wide notices managed in Admin → Announcements)
+ * ---------------------------------------------------------------------- */
+
+/** @return array<string,string> category key => label */
+function announcement_categories(): array
+{
+    return [
+        'general' => 'General notice',
+        'update' => 'Important update',
+        'holiday' => 'Public holiday',
+        'maintenance' => 'Scheduled maintenance',
+        'outage' => 'Service interruption',
+        'event' => 'Special event',
+    ];
+}
+
+/** @return array<string,array{label:string,hint:string}> display key => copy */
+function announcement_display_types(): array
+{
+    return [
+        'bar' => ['label' => 'Notification bar', 'hint' => 'Slim strip pinned to the very top of every page.'],
+        'banner' => ['label' => 'Banner', 'hint' => 'Wide card shown directly under the site header.'],
+        'popup' => ['label' => 'Popup', 'hint' => 'Centred dialog shown until the visitor dismisses it.'],
+    ];
+}
+
+/** @return array<string,string> tone key => label */
+function announcement_tones(): array
+{
+    return [
+        'gold' => 'Gold — brand highlight',
+        'info' => 'Blue — information',
+        'success' => 'Green — positive update',
+        'warning' => 'Amber — caution',
+        'danger' => 'Red — urgent',
+    ];
+}
+
+/** Keep only allow-listed values, otherwise fall back. */
+function announcement_clean(string $value, array $allowed, string $fallback): string
+{
+    return array_key_exists($value, $allowed) ? $value : $fallback;
+}
+
+/** Human label for an announcement category key. */
+function announcement_category_label(string $category): string
+{
+    return announcement_categories()[$category] ?? 'General notice';
+}
+
+/**
+ * Announcements that are published and inside their schedule window,
+ * highest priority first (ties broken by the most recent start / creation).
+ * Compared against PHP's clock so the admin form and the public site agree.
+ */
+function get_live_announcements(): array
+{
+    static $rows = null;
+    if ($rows !== null) {
+        return $rows;
+    }
+    try {
+        $stmt = db()->prepare(
+            "SELECT * FROM announcements
+              WHERE status = 'published'
+                AND (starts_at IS NULL OR starts_at <= :now_start)
+                AND (ends_at IS NULL OR ends_at >= :now_end)
+              ORDER BY priority DESC, COALESCE(starts_at, created_at) DESC, id DESC"
+        );
+        $now = date('Y-m-d H:i:s');
+        $stmt->execute([':now_start' => $now, ':now_end' => $now]);
+        $rows = $stmt->fetchAll();
+    } catch (Throwable $e) {
+        // Table missing on an un-migrated install: fail soft, show nothing.
+        error_log('[TBP] Announcements unavailable: ' . $e->getMessage());
+        $rows = [];
+    }
+    return $rows;
+}
+
+/** The highest-priority live announcement for one display slot (bar | banner | popup). */
+function announcement_for_display(string $displayType): ?array
+{
+    foreach (get_live_announcements() as $row) {
+        if ((string) $row['display_type'] === $displayType) {
+            return $row;
+        }
+    }
+    return null;
+}
+
+/** Lifecycle state for admin listings and dashboards: draft | scheduled | live | expired. */
+function announcement_state(array $row): string
+{
+    if (($row['status'] ?? 'draft') !== 'published') {
+        return 'draft';
+    }
+    $now = time();
+    $starts = !empty($row['starts_at']) ? strtotime((string) $row['starts_at']) : false;
+    $ends = !empty($row['ends_at']) ? strtotime((string) $row['ends_at']) : false;
+    if ($starts !== false && $starts > $now) {
+        return 'scheduled';
+    }
+    if ($ends !== false && $ends < $now) {
+        return 'expired';
+    }
+    return 'live';
+}
+
+/** Resolved call-to-action for an announcement (empty strings when none is set). */
+function announcement_cta(array $row): array
+{
+    $url = trim((string) ($row['link_url'] ?? ''));
+    if ($url === '' || !valid_link($url)) {
+        return ['url' => '', 'label' => '', 'external' => false];
+    }
+    $label = trim((string) ($row['link_label'] ?? ''));
+    if ($label === '') {
+        $label = 'Learn more';
+    }
+    $external = (bool) preg_match('#^https?://#i', $url);
+    $href = str_starts_with($url, '#') ? $url : url($url);
+    return ['url' => $href, 'label' => $label, 'external' => $external];
+}
+
+/** Cache-busting key: editing an announcement changes the key, so it shows again. */
+function announcement_key(array $row): string
+{
+    $stamp = strtotime((string) ($row['updated_at'] ?? '')) ?: 0;
+    return (int) ($row['id'] ?? 0) . '-' . $stamp;
+}

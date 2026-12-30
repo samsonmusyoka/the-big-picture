@@ -60,6 +60,7 @@ Login/logout with throttling, password hashing, CSRF on every form, role-based a
 - Episodes (all fields, slug helper, duration parser, thumbnail upload, video URL, AI disclosure, credits, SEO) + **chapters** and **sources**
 - Explainers/articles (sanitized HTML body, featured image upload, SEO)
 - Categories (episode categories + explainer types, accent colours, order)
+- Announcements (site-wide notices as a notification bar, banner or popup — categories, colour tones, optional link, start/end schedule, priority, dismissible toggle, draft/published, automatic live/expired states, live preview)
 - Products (pricing, compare-at price, SKU, stock, sizes, badge, primary image upload, extra images, status)
 - Orders (demo orders, status/payment status updates, view)
 - Messages (contact inbox, status, view, delete, reply link)
@@ -133,7 +134,7 @@ Required PHP extensions: `pdo_mysql`, `mbstring`, `fileinfo`, `openssl`, `json`,
 │   ├── csrf.php                  CSRF tokens + 419 page
 │   ├── auth.php                  Admin auth, RBAC matrix, login throttling
 │   ├── upload.php                Image upload validation (finfo + getimagesize, random names)
-│   ├── content.php               Read queries for episodes, articles, products, categories
+│   ├── content.php               Read queries for episodes, articles, products, categories, announcements
 │   ├── partials.php              Cards, breadcrumbs, newsletter form, pagination, FAQ, legal layout
 │   ├── header.php, footer.php    Public layout (meta, OG, JSON-LD, nav, footer)
 │   └── .htaccess                 Deny all
@@ -141,6 +142,7 @@ Required PHP extensions: `pdo_mysql`, `mbstring`, `fileinfo`, `openssl`, `json`,
 │   ├── login.php, logout.php, index.php, account.php
 │   ├── episodes.php, episode-edit.php, episode-content.php
 │   ├── articles.php, article-edit.php, categories.php
+│   ├── announcements.php, announcement-edit.php
 │   ├── products.php, product-edit.php
 │   ├── orders.php, order-view.php
 │   ├── messages.php, subscribers.php, subscribers-export.php
@@ -157,7 +159,7 @@ Required PHP extensions: `pdo_mysql`, `mbstring`, `fileinfo`, `openssl`, `json`,
 │   └── uploads/                  Admin uploads (writable, PHP execution disabled)
 ├── database/
 │   ├── schema.sql                Tables, indexes, foreign keys
-│   └── seed.sql                  Categories, 12 episodes, chapters, sources, 16 articles, products, demo orders, subscribers, messages, donations, social links, settings, demo admins
+│   └── seed.sql                  Categories, 12 episodes, chapters, sources, 16 articles, products, demo orders, subscribers, messages, donations, social links, announcements, settings, demo admins
 ├── docs/
 │   ├── SECURITY-CHECKLIST.md
 │   ├── SEO-CHECKLIST.md
@@ -252,7 +254,7 @@ Open <http://localhost:8000/admin/login.php>.
 | Role | Username | Password (seeded demo) | Can manage |
 | --- | --- | --- | --- |
 | Super Admin | `admin` | `BigPicture#Admin2026!` | Everything, including settings and user access |
-| Editor | `editor` | `BigPicture#Editor2026!` | Episodes, chapters, sources, explainers, categories, social links, messages, subscribers |
+| Editor | `editor` | `BigPicture#Editor2026!` | Episodes, chapters, sources, explainers, categories, announcements, social links, messages, subscribers |
 | Shop Manager | `shop` | `BigPicture#Shop2026!` | Products, orders (demo) |
 
 > **Change every seeded password before the site is reachable from the internet.** Sign in → **My account** → Password. Emails and usernames are also demo values (the seeded email addresses use reserved `.example` domains).
@@ -309,6 +311,7 @@ Real environment variables take precedence over `.env`; `.env` takes precedence 
 | `contact_messages` | Contact form inbox with topic, subject, message, status, IP hash |
 | `support_donations` | Demo pledge records (status `demo_recorded`, no payment data) |
 | `social_links` | Platform, label, handle, URL, icon key, followers label, order, active |
+| `announcements` | Site-wide notices: title, message, category, display type (`bar`/`banner`/`popup`), tone, optional link, start/end window, priority, dismissible flag, status (`draft`/`published`), creator |
 | `site_settings` | Key/value editable settings (brand, hero copy, emails, currency, shipping, social URLs, OG image, verification) |
 
 All tables use `utf8mb4`, InnoDB and foreign keys where relevant. Unique slugs prevent duplicate URLs.
@@ -339,7 +342,7 @@ To add a new admin user, insert a row via your database client or a one-off PHP 
 - **Components:** buttons, pills, chips, cards (episode, article, product, category, trust, tier, channel), accordions, FAQ `<details>`, forms, alerts, toasts, pagination, breadcrumbs, prose styles.
 - **Motion:** scroll reveals via `IntersectionObserver` with staggered delays, hover lifts, animated hero map, live dot, toast enter/exit. Everything respects `prefers-reduced-motion`; content is still visible if JavaScript is disabled.
 - **Accessibility:** skip link, semantic landmarks, one `h1` per page, visible focus styles, `aria-expanded`/`aria-controls` on the nav toggle, labels on every field, `aria-live` regions for flash messages and toasts, minimum 4.5:1 text contrast for body copy.
-- **No intrusive popups:** the only overlays are toasts, the mobile nav sheet and the admin drawer. The announcement bar is dismissible content from settings, not a modal.
+- **No intrusive popups:** the only overlays are toasts, the mobile nav sheet, the admin drawer and an optional announcement popup that an admin explicitly publishes. Announcements are managed in **Admin → Announcements** and shown one per slot (notification bar, banner, popup) — the highest-priority live one wins. The bar and banner are dismissible and stay hidden for that visitor; the popup can be dismissed (unless marked non-dismissible, in which case it returns on the next page view), closes on Escape or backdrop click, traps focus while open, and is never auto-played. The old **Site settings → Announcement** field remains only as a fallback bar when no announcement is live.
 
 ---
 
@@ -447,7 +450,7 @@ Full checklist: [docs/SECURITY-CHECKLIST.md](docs/SECURITY-CHECKLIST.md).
 
 1. Replace `APP_URL`, `APP_KEY`, database credentials and email addresses; `APP_DEBUG=false`, `APP_ENV=production`, `APP_FORCE_HTTPS=true`.
 2. Import `schema.sql` + `seed.sql`; change all demo admin passwords; delete unused demo accounts.
-3. Update **Admin → Site settings** (emails, social URLs, Patreon/BMC, announcement, currency, shipping).
+3. Update **Admin → Site settings** (emails, social URLs, Patreon/BMC, currency, shipping) and review the seeded **Admin → Announcements** entries (publish, schedule or delete them).
 4. Update **Admin → Social links** with real profiles; add real video URLs to episodes.
 5. Replace `https://thebigpicture.example` in `robots.txt`, verify `/sitemap.xml` shows your domain.
 6. Enforce HTTPS + canonical host in `.htaccess`; submit the sitemap to Google Search Console and Bing Webmaster Tools.

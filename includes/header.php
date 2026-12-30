@@ -106,11 +106,19 @@ $navItems = [
 <body class="<?= e($bodyClass) ?>">
 <a class="skip-link" href="#main-content">Skip to main content</a>
 
-<?php if (!$meta['hide_announcement'] && trim((string) setting('announcement', '')) !== ''): ?>
+<?php
+/* Site-wide announcements (Admin → Announcements). A live "Notification bar"
+   announcement takes precedence over the legacy one-line setting below. */
+$announcementBar = $meta['hide_announcement'] ? null : announcement_for_display('bar');
+$legacyAnnouncement = trim((string) setting('announcement', ''));
+?>
+<?php if ($announcementBar): ?>
+<?php render_announcement_bar($announcementBar); ?>
+<?php elseif (!$meta['hide_announcement'] && $legacyAnnouncement !== ''): ?>
 <div class="announcement-bar" role="region" aria-label="Announcement">
     <div class="container announcement-inner">
         <span class="announcement-dot" aria-hidden="true"></span>
-        <p><?= e((string) setting('announcement')) ?></p>
+        <p><?= e($legacyAnnouncement) ?></p>
         <a href="<?= e(url('/documentaries')) ?>" class="announcement-link">Watch now <span aria-hidden="true">→</span></a>
     </div>
 </div>
@@ -152,6 +160,11 @@ $navItems = [
         </div>
     </div>
 </header>
+
+<?php $announcementBanner = announcement_for_display('banner'); ?>
+<?php if ($announcementBanner): ?>
+<?php render_announcement_banner($announcementBanner); ?>
+<?php endif; ?>
 
 <div class="flash-region container" aria-live="polite">
     <?php foreach (consume_flashes() as $flash): ?>

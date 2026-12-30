@@ -159,9 +159,9 @@ require __DIR__ . '/includes/header.php';
                     </div>
                 </div>
                 <div class="form-row">
-                    <label for="set-announcement">Announcement bar <span class="label-optional">(leave blank to hide)</span></label>
+                    <label for="set-announcement">Fallback announcement bar <span class="label-optional">(leave blank to hide)</span></label>
                     <input type="text" id="set-announcement" name="announcement" value="<?= e($settings['announcement'] ?? '') ?>" maxlength="180" placeholder="New documentary: …">
-                    <p class="field-hint">The bar links to the documentary library. Use it for launches, not permanent marketing.</p>
+                    <p class="field-hint">Legacy one-line bar, shown only when no published “Notification bar” announcement is live. For scheduled notices, banners and popups use <a href="<?= e(admin_url('announcements.php')) ?>">Announcements</a>.</p>
                 </div>
             </section>
 

@@ -12,7 +12,7 @@ Covers shared hosting (cPanel/Plesk), a VPS (Ubuntu + Nginx + PHP-FPM + MariaDB)
 - ☐ `APP_URL` matches the exact public URL (scheme + host, no trailing slash).
 - ☐ `APP_KEY` generated for production (not reused from staging).
 - ☐ All demo admin passwords changed or demo accounts removed; real admin account created.
-- ☐ Real emails, video URLs, social links, Patreon/BMC URLs and announcement text set in the admin panel.
+- ☐ Real emails, video URLs, social links, Patreon/BMC URLs set in the admin panel, and **Admin → Announcements** reviewed (replace or unpublish the seeded demo notices; the old **Site settings → Announcement** field is only a fallback bar when no announcement is live).
 - ☐ `robots.txt` sitemap host updated to the production domain.
 - ☐ Legal/policy pages reviewed and dated.
 

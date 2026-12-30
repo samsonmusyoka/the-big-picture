@@ -226,3 +226,119 @@ function render_faqs(array $faqs): void
     }
     echo '</div>';
 }
+
+/* -------------------------------------------------------------------------
+ * Website announcements (notification bar, banner, popup)
+ * ---------------------------------------------------------------------- */
+
+/** Inline SVG icon for an announcement category. */
+function announcement_icon(string $category): string
+{
+    $icons = [
+        'general' => '<path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1Z"/><path d="M16 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>',
+        'update' => '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5l3 2"/>',
+        'holiday' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+        'maintenance' => '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3.6 17.4a1.5 1.5 0 0 0 0 2.1l.9.9a1.5 1.5 0 0 0 2.1 0l5.7-5.7a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4Z"/>',
+        'outage' => '<path d="M12 4 2.8 20h18.4Z"/><path d="M12 10v4M12 17v.01"/>',
+        'event' => '<path d="m12 3 2.6 5.6L20 11l-5.4 2.4L12 19l-2.6-5.6L4 11l5.4-2.4Z"/>',
+    ];
+    $body = $icons[$category] ?? $icons['general'];
+    return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $body . '</svg>';
+}
+
+/** Announcement fields a template needs, already sanitised against the allow-lists. */
+function announcement_view(array $a): array
+{
+    $categories = announcement_categories();
+    $category = array_key_exists((string) $a['category'], $categories) ? (string) $a['category'] : 'general';
+    return [
+        'tone' => announcement_clean((string) $a['tone'], announcement_tones(), 'gold'),
+        'category' => $category,
+        'category_label' => $categories[$category],
+        'cta' => announcement_cta($a),
+        'dismissible' => (int) $a['is_dismissible'] === 1,
+        'key' => announcement_key($a),
+        'title' => (string) $a['title'],
+        'message' => trim((string) $a['message']),
+    ];
+}
+
+function render_announcement_bar(array $a): void
+{
+    $v = announcement_view($a);
+    $oneLine = preg_replace('/\s+/', ' ', $v['message']) ?? $v['message'];
+    ?>
+    <div class="ann-bar ann-tone-<?= e($v['tone']) ?>" role="region" aria-label="Site announcement" data-ann data-ann-type="bar" data-ann-key="<?= e($v['key']) ?>">
+        <div class="container ann-bar-inner">
+            <span class="ann-icon" aria-hidden="true"><?= announcement_icon($v['category']) ?></span>
+            <p class="ann-bar-text">
+                <strong class="ann-bar-title"><?= e($v['title']) ?></strong>
+                <span class="ann-bar-sep" aria-hidden="true">·</span>
+                <span class="ann-bar-msg"><?= e($oneLine) ?></span>
+            </p>
+            <?php if ($v['cta']['url'] !== ''): ?>
+            <a class="ann-bar-link" href="<?= e($v['cta']['url']) ?>"<?= $v['cta']['external'] ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= e($v['cta']['label']) ?> <span aria-hidden="true">→</span></a>
+            <?php endif; ?>
+            <?php if ($v['dismissible']): ?>
+            <button type="button" class="ann-close" data-ann-dismiss aria-label="Dismiss announcement">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php
+}
+
+function render_announcement_banner(array $a): void
+{
+    $v = announcement_view($a);
+    ?>
+    <section class="ann-banner ann-tone-<?= e($v['tone']) ?>" role="region" aria-label="Site announcement" data-ann data-ann-type="banner" data-ann-key="<?= e($v['key']) ?>">
+        <div class="container">
+            <div class="ann-banner-card">
+                <span class="ann-icon ann-banner-icon" aria-hidden="true"><?= announcement_icon($v['category']) ?></span>
+                <div class="ann-banner-body">
+                    <p class="ann-eyebrow"><?= e($v['category_label']) ?></p>
+                    <p class="ann-banner-title"><?= e($v['title']) ?></p>
+                    <p class="ann-banner-msg"><?= nl2br(e($v['message'])) ?></p>
+                </div>
+                <div class="ann-banner-actions">
+                    <?php if ($v['cta']['url'] !== ''): ?>
+                    <a class="btn btn-small btn-primary" href="<?= e($v['cta']['url']) ?>"<?= $v['cta']['external'] ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= e($v['cta']['label']) ?> <span aria-hidden="true">→</span></a>
+                    <?php endif; ?>
+                    <?php if ($v['dismissible']): ?>
+                    <button type="button" class="ann-close" data-ann-dismiss aria-label="Dismiss announcement">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                    </button>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+    </section>
+    <?php
+}
+
+function render_announcement_popup(array $a): void
+{
+    $v = announcement_view($a);
+    ?>
+    <div class="ann-popup ann-tone-<?= e($v['tone']) ?>" data-ann-popup data-ann-type="popup" data-ann-key="<?= e($v['key']) ?>" data-ann-dismissible="<?= $v['dismissible'] ? '1' : '0' ?>" hidden>
+        <div class="ann-popup-backdrop" data-ann-popup-close></div>
+        <div class="ann-popup-card" role="dialog" aria-modal="true" aria-labelledby="ann-popup-title" aria-describedby="ann-popup-msg" tabindex="-1">
+            <button type="button" class="ann-popup-x" data-ann-popup-close aria-label="Close announcement">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+            <span class="ann-icon ann-popup-icon" aria-hidden="true"><?= announcement_icon($v['category']) ?></span>
+            <p class="ann-eyebrow"><?= e($v['category_label']) ?></p>
+            <p class="ann-popup-title" id="ann-popup-title"><?= e($v['title']) ?></p>
+            <div class="ann-popup-msg" id="ann-popup-msg"><p><?= nl2br(e($v['message'])) ?></p></div>
+            <div class="ann-popup-actions">
+                <?php if ($v['cta']['url'] !== ''): ?>
+                <a class="btn btn-primary" href="<?= e($v['cta']['url']) ?>"<?= $v['cta']['external'] ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= e($v['cta']['label']) ?> <span aria-hidden="true">→</span></a>
+                <?php endif; ?>
+                <button type="button" class="btn btn-ghost" data-ann-popup-close>Close</button>
+            </div>
+        </div>
+    </div>
+    <?php
+}

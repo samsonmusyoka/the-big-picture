@@ -381,6 +381,17 @@ INSERT INTO social_links (id, platform, label, url, handle, icon, followers_labe
 (7, 'patreon', 'Patreon', 'https://www.patreon.com/TheBigPictureExplained', 'The Big Picture Explained', 'patreon', 'Support the research', 7, 1);
 
 -- ------------------------------------------------------------
+-- Announcements (Admin → Announcements)
+-- Illustrative rows covering every lifecycle state: live, scheduled,
+-- draft and expired. Edit or delete them before launch.
+-- ------------------------------------------------------------
+INSERT INTO announcements (id, title, message, category, display_type, tone, link_label, link_url, starts_at, ends_at, priority, is_dismissible, status, created_by) VALUES
+(1, 'New documentary', 'South Sudan — Independent, But at Peace? Our latest film is now streaming.', 'general', 'bar', 'gold', 'Watch now', '/documentaries', NULL, NULL, 10, 1, 'published', 1),
+(2, 'Scheduled maintenance', 'We are upgrading our publishing systems on Sunday 14 March, 01:00–03:00 UTC. The site stays online, but newsletter signup and demo checkout may be briefly unavailable.', 'maintenance', 'popup', 'info', 'Contact the desk', '/contact', '2027-03-14 01:00:00', '2027-03-14 03:00:00', 20, 1, 'published', 1),
+(3, 'New Year holiday schedule', 'Our editorial desk is closed on 1 January. Replies to contact and correction requests resume on 2 January.', 'holiday', 'banner', 'gold', '', '', '2026-12-31 08:00:00', '2027-01-02 08:00:00', 5, 1, 'draft', 2),
+(4, 'Service interruption — resolved', 'Map tiles and the documentary player were unavailable for about 25 minutes on 20 December. Everything is back to normal.', 'outage', 'bar', 'danger', '', '', '2026-12-20 06:00:00', '2026-12-20 12:00:00', 0, 1, 'published', 1);
+
+-- ------------------------------------------------------------
 -- Site settings
 -- ------------------------------------------------------------
 INSERT INTO site_settings (setting_key, setting_value, setting_group) VALUES

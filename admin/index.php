@@ -23,6 +23,18 @@ $recentEpisodes = admin_can('episodes') ? $pdo->query('SELECT id, title, episode
 $recentOrders = admin_can('orders') ? $pdo->query('SELECT id, order_number, customer_name, total, status, created_at FROM orders ORDER BY created_at DESC LIMIT 5')->fetchAll() : [];
 $recentMessages = admin_can('messages') ? $pdo->query('SELECT id, name, subject, topic, status, created_at FROM contact_messages ORDER BY created_at DESC LIMIT 5')->fetchAll() : [];
 
+$announcementStats = ['total' => 0, 'live' => 0, 'scheduled' => 0, 'expired' => 0, 'draft' => 0];
+if (admin_can('announcements')) {
+    try {
+        foreach ($pdo->query('SELECT status, starts_at, ends_at FROM announcements')->fetchAll() as $row) {
+            $announcementStats['total']++;
+            $announcementStats[announcement_state($row)]++;
+        }
+    } catch (Throwable $e) {
+        error_log('[TBP] Announcement stats unavailable: ' . $e->getMessage());
+    }
+}
+
 $lastLoginStmt = $pdo->prepare('SELECT last_login_at FROM admin_users WHERE id = :id');
 $lastLoginStmt->execute([':id' => $user['id']]);
 $lastLogin = (string) ($lastLoginStmt->fetchColumn() ?: '');
@@ -94,6 +106,14 @@ require __DIR__ . '/includes/header.php';
         <span class="stat-value"><?= $stats['subscribers'] ?></span>
         <span class="stat-label">Subscribers</span>
         <span class="stat-meta">Sunday Atlas newsletter</span>
+    </a>
+    <?php endif; ?>
+    <?php if (admin_can('announcements')): ?>
+    <a class="stat-card" href="<?= e(admin_url('announcements.php')) ?>">
+        <span class="stat-icon"><?= admin_icon('megaphone') ?></span>
+        <span class="stat-value"><?= $announcementStats['live'] ?></span>
+        <span class="stat-label">Live announcements</span>
+        <span class="stat-meta"><?= $announcementStats['scheduled'] ?> scheduled · <?= $announcementStats['draft'] ?> draft · <?= $announcementStats['expired'] ?> expired</span>
     </a>
     <?php endif; ?>
 </div>

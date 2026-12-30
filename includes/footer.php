@@ -85,6 +85,11 @@ $footerScripts = (isset($meta) && is_array($meta) && !empty($meta['scripts']) &&
 
 <div class="toast-region" aria-live="polite" aria-atomic="true" data-toast-region></div>
 
+<?php $announcementPopup = announcement_for_display('popup'); ?>
+<?php if ($announcementPopup): ?>
+<?php render_announcement_popup($announcementPopup); ?>
+<?php endif; ?>
+
 <script src="<?= e(asset('assets/js/main.js')) ?>" defer></script>
 <script src="<?= e(asset('assets/js/cart.js')) ?>" defer></script>
 <?php foreach ($footerScripts as $script): ?>

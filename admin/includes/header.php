@@ -13,6 +13,7 @@ $adminNav = [
     ['key' => 'episodes', 'label' => 'Episodes', 'href' => 'episodes.php', 'icon' => 'film', 'cap' => 'episodes'],
     ['key' => 'articles', 'label' => 'Explainers', 'href' => 'articles.php', 'icon' => 'book', 'cap' => 'articles'],
     ['key' => 'categories', 'label' => 'Categories', 'href' => 'categories.php', 'icon' => 'folder', 'cap' => 'categories'],
+    ['key' => 'announcements', 'label' => 'Announcements', 'href' => 'announcements.php', 'icon' => 'megaphone', 'cap' => 'announcements'],
     ['key' => 'products', 'label' => 'Products', 'href' => 'products.php', 'icon' => 'bag', 'cap' => 'products'],
     ['key' => 'orders', 'label' => 'Orders', 'href' => 'orders.php', 'icon' => 'receipt', 'cap' => 'orders'],
     ['key' => 'messages', 'label' => 'Messages', 'href' => 'messages.php', 'icon' => 'mail', 'cap' => 'messages'],

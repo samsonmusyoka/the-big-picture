@@ -112,4 +112,58 @@
             preview.hidden = false;
         });
     });
+    /* ------------------------------------------- Announcement live preview */
+    (function () {
+        var form = $('[data-ann-form]');
+        var stage = $('[data-ann-preview]');
+        if (!form || !stage) { return; }
+
+        function field(name) { return $('[data-ann-field="' + name + '"]', form); }
+
+        function setText(name, value, fallback) {
+            $$('[data-preview="' + name + '"]', stage).forEach(function (el) {
+                el.textContent = value !== '' ? value : (fallback || '');
+            });
+        }
+
+        function update() {
+            var title = field('title') ? field('title').value.trim() : '';
+            var messageField = field('message');
+            var message = messageField ? messageField.value.replace(/\r\n/g, '\n').trim() : '';
+            var categorySelect = field('category');
+            var categoryLabel = categorySelect && categorySelect.options[categorySelect.selectedIndex]
+                ? categorySelect.options[categorySelect.selectedIndex].text
+                : 'General notice';
+            var toneSelect = field('tone');
+            var tone = toneSelect ? toneSelect.value : 'gold';
+            var linkUrl = field('link_url') ? field('link_url').value.trim() : '';
+            var linkLabel = field('link_label') ? field('link_label').value.trim() : '';
+            var typeRadio = $('input[name="display_type"]:checked', form);
+            var type = typeRadio ? typeRadio.value : 'bar';
+            var dismissible = field('is_dismissible') ? field('is_dismissible').checked : true;
+            var typeLabel = '';
+            if (typeRadio && typeRadio.closest) {
+                var option = typeRadio.closest('.ann-type-option');
+                var titleEl = option ? $('.ann-type-title', option) : null;
+                typeLabel = titleEl ? titleEl.textContent : '';
+            }
+
+            stage.setAttribute('data-ann-mode', type);
+            stage.setAttribute('data-tone', tone);
+            stage.classList.toggle('is-nodismiss', !dismissible);
+            stage.classList.toggle('is-nolink', linkUrl === '');
+
+            setText('title', title, 'Announcement title');
+            setText('message', message, 'Your message appears here.');
+            setText('eyebrow', categoryLabel);
+            setText('cta', (linkLabel !== '' ? linkLabel : 'Learn more') + ' \u2192');
+
+            var badge = $('[data-ann-preview-type-label]');
+            if (badge && typeLabel) { badge.textContent = typeLabel; }
+        }
+
+        form.addEventListener('input', update);
+        form.addEventListener('change', update);
+        update();
+    })();
 })();

@@ -354,6 +354,131 @@
         });
     });
 
+    /* ------------------------------------------------------------ Announcements */
+    (function () {
+        var STORE_KEY = 'tbp_ann_dismissed_v1';
+        var MAX_STORED = 40;
+
+        function readStore() {
+            try {
+                var raw = window.localStorage.getItem(STORE_KEY);
+                var data = raw ? JSON.parse(raw) : {};
+                return data && typeof data === 'object' ? data : {};
+            } catch (err) {
+                return {};
+            }
+        }
+        function writeStore(data) {
+            try { window.localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (err) { /* private mode */ }
+        }
+        function isDismissed(key) {
+            return !!key && readStore()[key] === 1;
+        }
+        function remember(key) {
+            if (!key) { return; }
+            var store = readStore();
+            store[key] = 1;
+            var keys = Object.keys(store);
+            if (keys.length > MAX_STORED) {
+                for (var i = 0; i < keys.length - MAX_STORED; i++) { delete store[keys[i]]; }
+            }
+            writeStore(store);
+        }
+
+        /* Notification bar & banner: hide dismissed items, remember new dismissals. */
+        $$('[data-ann]').forEach(function (item) {
+            var key = item.getAttribute('data-ann-key') || '';
+            if (isDismissed(key)) {
+                if (item.parentNode) { item.parentNode.removeChild(item); }
+                return;
+            }
+            var closeBtn = $('[data-ann-dismiss]', item);
+            if (!closeBtn) { return; }
+            closeBtn.addEventListener('click', function () {
+                remember(key);
+                item.classList.add('is-leaving');
+                window.setTimeout(function () {
+                    if (item.parentNode) { item.parentNode.removeChild(item); }
+                }, reducedMotion ? 0 : 220);
+            });
+        });
+
+        /* Popup: shown once per visitor (unless non-dismissible), with focus
+           management, Escape / backdrop close and a simple focus trap. */
+        var popup = $('[data-ann-popup]');
+        if (!popup) { return; }
+        var popupKey = popup.getAttribute('data-ann-key') || '';
+        var popupDismissible = popup.getAttribute('data-ann-dismissible') !== '0';
+        var popupCard = $('.ann-popup-card', popup);
+        var lastFocused = null;
+        var popupOpen = false;
+
+        if (popupDismissible && isDismissed(popupKey)) { return; }
+
+        function focusables() {
+            if (!popupCard) { return []; }
+            return $$('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])', popupCard)
+                .filter(function (el) { return el.offsetParent !== null; });
+        }
+
+        function openPopup() {
+            if (popupOpen) { return; }
+            popupOpen = true;
+            lastFocused = document.activeElement;
+            popup.hidden = false;
+            document.body.classList.add('ann-popup-open');
+            // Force a reflow so the entrance transition runs from the hidden state.
+            void popup.offsetWidth;
+            popup.classList.add('is-open');
+            var first = focusables()[0];
+            window.setTimeout(function () {
+                if (first) { first.focus(); } else if (popupCard) { popupCard.focus(); }
+            }, reducedMotion ? 0 : 60);
+        }
+
+        function closePopup() {
+            if (!popupOpen) { return; }
+            popupOpen = false;
+            if (popupDismissible) { remember(popupKey); }
+            popup.classList.remove('is-open');
+            document.body.classList.remove('ann-popup-open');
+            window.setTimeout(function () { popup.hidden = true; }, reducedMotion ? 0 : 260);
+            if (lastFocused && typeof lastFocused.focus === 'function') { lastFocused.focus({ preventScroll: true }); }
+        }
+
+        $$('[data-ann-popup-close]', popup).forEach(function (btn) {
+            btn.addEventListener('click', closePopup);
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (!popupOpen) { return; }
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closePopup();
+                return;
+            }
+            if (event.key !== 'Tab') { return; }
+            var items = focusables();
+            if (!items.length) {
+                event.preventDefault();
+                return;
+            }
+            var first = items[0];
+            var last = items[items.length - 1];
+            var active = document.activeElement;
+            var inside = popupCard && popupCard.contains(active);
+            if (event.shiftKey && (active === first || !inside)) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && (active === last || !inside)) {
+                event.preventDefault();
+                first.focus();
+            }
+        });
+
+        window.setTimeout(openPopup, 600);
+    })();
+
     /* ------------------------------------------------------- Service worker */
     if ('serviceWorker' in navigator && window.isSecureContext) {
         window.addEventListener('load', function () {
