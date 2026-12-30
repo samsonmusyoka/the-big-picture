@@ -8,7 +8,7 @@
    ========================================================================== */
 'use strict';
 
-var CACHE_VERSION = 'tbp-v1';
+var CACHE_VERSION = 'tbp-v2';
 var STATIC_CACHE = CACHE_VERSION + '-static';
 var OFFLINE_URL = 'offline.html';
 var PRECACHE = [
