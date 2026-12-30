@@ -1,0 +1,37 @@
+{
+  "name": "The Big Picture — Explained",
+  "short_name": "The Big Picture",
+  "description": "See the connections behind the headlines. Cinematic documentaries, original maps and clear explainers about geography, history and the world.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#091219",
+  "theme_color": "#091219",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["education", "news", "magazines"],
+  "icons": [
+    { "src": "assets/img/site/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/site/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/site/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/img/site/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Documentaries",
+      "short_name": "Films",
+      "description": "Browse the documentary library",
+      "url": "/documentaries",
+      "icons": [{ "src": "assets/img/site/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Explainers",
+      "short_name": "Read",
+      "description": "Country guides, timelines and map stories",
+      "url": "/explainers",
+      "icons": [{ "src": "assets/img/site/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000" role="img" aria-label="Product image placeholder">
+<defs><radialGradient id="bg" cx="0.5" cy="0.4" r="0.75"><stop offset="0" stop-color="#1B3345"/><stop offset="0.6" stop-color="#0E1E2B"/><stop offset="1" stop-color="#070F16"/></radialGradient></defs>
+<rect width="1000" height="1000" fill="url(#bg)"/>
+<circle cx="500.0" cy="470.0" r="110.0" fill="none" stroke="#EEB945" stroke-opacity="0.40" stroke-width="3.0"/><circle cx="500.0" cy="470.0" r="154.0" fill="none" stroke="#9DB1B6" stroke-opacity="0.34" stroke-width="3.0"/><circle cx="500.0" cy="470.0" r="198.0" fill="none" stroke="#EEB945" stroke-opacity="0.29" stroke-width="3.0"/><circle cx="500.0" cy="470.0" r="242.0" fill="none" stroke="#9DB1B6" stroke-opacity="0.23" stroke-width="3.0"/><circle cx="500.0" cy="470.0" r="286.0" fill="none" stroke="#EEB945" stroke-opacity="0.17" stroke-width="3.0"/><circle cx="500.0" cy="470.0" r="330.0" fill="none" stroke="#9DB1B6" stroke-opacity="0.11" stroke-width="3.0"/>
+<rect x="420" y="400" width="160" height="140" rx="18" fill="#0B1620" stroke="#EEB945" stroke-opacity=".6" stroke-width="5"/>
+<circle cx="460" cy="442" r="16" fill="#9DB1B6" fill-opacity=".5"/>
+<path d="M432 524 486 466l34 36 24-24 44 46Z" fill="#EEB945" fill-opacity=".55"/>
+<text x="500" y="668" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="32" font-weight="800" letter-spacing="2" fill="#F5F7F6">Product image</text>
+<text x="500" y="706" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" fill="#9DB1B6">Upload artwork in Admin → Products</text>
+<text x="500" y="944" text-anchor="middle" font-family="Manrope, Segoe UI, Arial, sans-serif" font-size="19" font-weight="800" letter-spacing="5.5" fill="#EEB945">THE BIG PICTURE</text>
+</svg>

@@ -1,0 +1,29 @@
+# robots.txt — The Big Picture
+# Replace the Sitemap host with your live domain before launch.
+
+User-agent: *
+Allow: /
+
+# Private, transactional and duplicate-content areas
+Disallow: /admin/
+Disallow: /admin
+Disallow: /cart
+Disallow: /checkout
+Disallow: /search
+Disallow: /api/
+Disallow: /*?q=
+Disallow: /*?s=
+
+# Assets are fine to crawl, but no need to index image files directly
+# (they are already referenced in page metadata).
+
+# AI crawlers: content is for indexing and answers with attribution.
+# Remove this block if you prefer to opt out.
+User-agent: GPTBot
+Allow: /
+Disallow: /admin/
+Disallow: /cart
+Disallow: /checkout
+
+# Sitemap (update the domain)
+Sitemap: https://thebigpicture.example/sitemap.xml
