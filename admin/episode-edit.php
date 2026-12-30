@@ -37,7 +37,16 @@ $form = [
 ];
 $errors = [];
 
-if (is_post()) {
+// When a video exceeds post_max_size PHP discards $_POST and $_FILES entirely,
+// so detect it up front and explain what happened instead of failing CSRF.
+$postMax = ini_size_bytes((string) ini_get('post_max_size'));
+$contentLength = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+$postTooLarge = is_post() && empty($_POST) && empty($_FILES) && $postMax > 0 && $contentLength > $postMax;
+if ($postTooLarge) {
+    $errors[] = 'The upload is larger than this server accepts in one request (' . format_bytes($postMax) . '). Raise post_max_size or upload a smaller video.';
+}
+
+if (is_post() && !$postTooLarge) {
     require_csrf();
     $form = [
         'title' => post_string('title', 180),
@@ -49,7 +58,7 @@ if (is_post()) {
         'body' => isset($_POST['body']) && is_string($_POST['body']) ? trim($_POST['body']) : '',
         'duration' => post_string('duration', 12),
         'publish_date' => post_string('publish_date', 10),
-        'video_url' => post_string('video_url', 500),
+        'video_url' => clean_video_source(post_string('video_url', 500)),
         'thumbnail' => clean_media_path(post_string('thumbnail', 255)),
         'featured' => isset($_POST['featured']) ? 1 : 0,
         'status' => post_string('status', 20) === 'published' ? 'published' : 'draft',
@@ -73,8 +82,8 @@ if (is_post()) {
         $errors[] = 'Duration must look like MM:SS or HH:MM:SS (for example 24:18).';
         $durationSeconds = 0;
     }
-    if ($form['video_url'] !== '' && !valid_url($form['video_url'])) {
-        $errors[] = 'Video URL must be a full http(s) URL, or leave it empty to show the placeholder player.';
+    if ($form['video_url'] !== '' && !valid_url($form['video_url']) && !is_local_video_path($form['video_url'])) {
+        $errors[] = 'Video source must be an uploaded video file or a full http(s) URL (YouTube, Vimeo or a direct video link) — or leave it empty to show the placeholder player.';
     }
     if (mb_strlen($form['slug']) > 0 && !valid_slug(strtolower($form['slug']))) {
         $errors[] = 'Slug may only contain lowercase letters, numbers and single hyphens.';
@@ -121,13 +130,28 @@ if (is_post()) {
         $form['thumbnail'] = $upload['path'];
     }
 
+    // Video upload (takes precedence over the URL field when a new file is chosen).
+    $removeVideo = isset($_POST['remove_video']);
+    $videoUpload = handle_video_upload('video_file', '');
+    if (!$videoUpload['ok']) {
+        $errors[] = 'Video: ' . $videoUpload['error'];
+    } elseif ($videoUpload['path'] !== '') {
+        $form['video_url'] = $videoUpload['path'];
+        $removeVideo = false;
+    }
+    if ($removeVideo) {
+        $form['video_url'] = '';
+    }
+
     if (!$errors) {
         $slug = unique_slug($pdo, 'episodes', $form['slug'] !== '' ? $form['slug'] : $form['title'], $isEdit ? $id : 0);
         $provider = 'youtube';
         if ($form['video_url'] !== '') {
-            if (preg_match('#vimeo\.com#i', $form['video_url'])) {
+            if (is_local_video_path($form['video_url'])) {
+                $provider = 'self';
+            } elseif (preg_match('#vimeo\.com#i', $form['video_url'])) {
                 $provider = 'vimeo';
-            } elseif (preg_match('#\.(mp4|webm|ogg)(\?.*)?$#i', $form['video_url'])) {
+            } elseif (preg_match('#\.(mp4|m4v|webm|ogv|ogg|mov)(\?.*)?$#i', $form['video_url'])) {
                 $provider = 'self';
             }
         }
@@ -171,6 +195,16 @@ if (is_post()) {
                 flash('success', 'Episode created. Add chapters and sources next.');
                 admin_redirect('episode-edit.php?id=' . $id . '&saved=1');
             }
+
+            // Clean up a replaced or removed upload once it is no longer referenced.
+            $oldVideo = (string) ($episode['video_url'] ?? '');
+            if ($oldVideo !== '' && $oldVideo !== $form['video_url'] && is_local_video_path($oldVideo)) {
+                $refStmt = $pdo->prepare('SELECT COUNT(*) FROM episodes WHERE video_url = :v AND id <> :id');
+                $refStmt->execute([':v' => $oldVideo, ':id' => $id]);
+                if ((int) $refStmt->fetchColumn() === 0) {
+                    delete_local_video($oldVideo);
+                }
+            }
             admin_redirect('episode-edit.php?id=' . $id . '&saved=1');
         } catch (Throwable $e) {
             error_log('[TBP] Episode save failed: ' . $e->getMessage());
@@ -178,6 +212,12 @@ if (is_post()) {
         }
     }
 }
+
+$videoUploadLimit = video_upload_limit();
+$videoLimitLabel = $videoUploadLimit > 0 ? format_bytes($videoUploadLimit) : '';
+$isLocalVideo = is_local_video_path($form['video_url']);
+$localVideoPath = $isLocalVideo ? ROOT_PATH . '/' . $form['video_url'] : '';
+$localVideoBytes = $localVideoPath !== '' && is_file($localVideoPath) ? (int) filesize($localVideoPath) : 0;
 
 $adminTitle = $isEdit ? 'Edit episode' : 'New episode';
 $adminActive = 'episodes';
@@ -320,10 +360,31 @@ require __DIR__ . '/includes/header.php';
 
             <section class="admin-card">
                 <h2 class="admin-card-title">Video source</h2>
+                <?php if ($isLocalVideo): ?>
+                <video class="media-preview video-preview" controls preload="metadata" playsinline poster="<?= e(image_url($form['thumbnail'])) ?>" src="<?= e(url('/' . $form['video_url'])) ?>"></video>
+                <p class="field-hint">Currently playing from your upload: <code><?= e($form['video_url']) ?></code><?= $localVideoBytes > 0 ? ' · ' . e(format_bytes($localVideoBytes)) : '' ?>.</p>
+                <?php elseif ($form['video_url'] !== ''): ?>
+                <p class="field-hint">Current source: <code><?= e($form['video_url']) ?></code></p>
+                <?php endif; ?>
+
                 <div class="form-row">
-                    <label for="ep-video">YouTube, Vimeo or MP4 URL</label>
-                    <input type="url" id="ep-video" name="video_url" value="<?= e($form['video_url']) ?>" maxlength="500" placeholder="https://www.youtube.com/watch?v=…">
-                    <p class="field-hint">Leave blank to show the clearly labelled placeholder player. YouTube embeds use <code>youtube-nocookie.com</code>; Vimeo embeds use <code>dnt=1</code>.</p>
+                    <label for="ep-video-file">Upload a video from your computer <span class="label-optional">(MP4, M4V, WebM, OGV, MOV<?= $videoLimitLabel !== '' ? ' · up to ' . e($videoLimitLabel) : '' ?>)</span></label>
+                    <input type="file" id="ep-video-file" name="video_file" accept="video/mp4,video/webm,video/ogg,video/quicktime,video/x-m4v,.mp4,.m4v,.webm,.ogv,.ogg,.mov" data-video-file data-max-bytes="<?= (int) $videoUploadLimit ?>" data-max-label="<?= e($videoLimitLabel) ?>">
+                    <p class="field-hint" data-video-file-info>Your file is stored in <code>assets/uploads/videos/YYYY/MM/</code> and played directly on the episode page. Leave this empty to keep the current video.</p>
+                </div>
+
+                <?php if ($isLocalVideo): ?>
+                <label class="checkbox-option">
+                    <input type="checkbox" name="remove_video" value="1">
+                    <span>Remove uploaded video (falls back to the URL below, or the placeholder player)</span>
+                </label>
+                <?php endif; ?>
+
+                <hr class="admin-rule">
+                <div class="form-row">
+                    <label for="ep-video">Or use a YouTube, Vimeo or MP4 URL</label>
+                    <input type="text" inputmode="url" id="ep-video" name="video_url" value="<?= e($form['video_url']) ?>" maxlength="500" placeholder="https://www.youtube.com/watch?v=…">
+                    <p class="field-hint">An uploaded file wins over this field. Paste a YouTube/Vimeo link or a direct MP4/WebM/OGV/MOV URL, or leave both empty to show the clearly labelled placeholder player. YouTube embeds use <code>youtube-nocookie.com</code>; Vimeo embeds use <code>dnt=1</code>.</p>
                 </div>
             </section>
         </aside>

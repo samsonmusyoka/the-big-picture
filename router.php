@@ -78,6 +78,14 @@ if (in_array(rtrim($path, '/'), $postEndpoints, true)) {
     $notFound();
 }
 
+/* Uploaded videos: the built-in server ignores Range requests for static
+   files, which breaks seeking, so stream them through PHP in development. */
+if (is_file($target) && preg_match('#^/assets/uploads/videos/[A-Za-z0-9._/\-]+\.(mp4|m4v|webm|ogv|ogg|mov)$#i', $path)) {
+    require_once $root . '/includes/stream.php';
+    stream_video_file($target);
+    exit;
+}
+
 /* Existing static files and admin PHP files are served directly by the server. */
 if (is_file($target)) {
     if (str_ends_with(strtolower($target), '.php')) {

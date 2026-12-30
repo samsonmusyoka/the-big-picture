@@ -57,7 +57,7 @@ A complete, production-minded full-stack website for **The Big Picture** (*The B
 Login/logout with throttling, password hashing, CSRF on every form, role-based access control, and management for:
 
 - Dashboard (content stats, recent episodes, demo orders, messages, system status)
-- Episodes (all fields, slug helper, duration parser, thumbnail upload, video URL, AI disclosure, credits, SEO) + **chapters** and **sources**
+- Episodes (all fields, slug helper, duration parser, thumbnail upload, **video upload from your computer** or YouTube/Vimeo/MP4 URL, AI disclosure, credits, SEO) + **chapters** and **sources**
 - Explainers/articles (sanitized HTML body, featured image upload, SEO)
 - Categories (episode categories + explainer types, accent colours, order)
 - Announcements (site-wide notices as a notification bar, banner or popup — categories, colour tones, optional link, start/end schedule, priority, dismissible toggle, draft/published, automatic live/expired states, live preview)
@@ -133,7 +133,8 @@ Required PHP extensions: `pdo_mysql`, `mbstring`, `fileinfo`, `openssl`, `json`,
 │   ├── functions.php             Escaping, URLs, settings, formatting, sanitizer, schema helpers
 │   ├── csrf.php                  CSRF tokens + 419 page
 │   ├── auth.php                  Admin auth, RBAC matrix, login throttling
-│   ├── upload.php                Image upload validation (finfo + getimagesize, random names)
+│   ├── upload.php                Image + video upload validation (finfo, size limits, random names)
+│   ├── stream.php                Range streaming for uploaded videos (used by router.php in dev)
 │   ├── content.php               Read queries for episodes, articles, products, categories, announcements
 │   ├── partials.php              Cards, breadcrumbs, newsletter form, pagination, FAQ, legal layout
 │   ├── header.php, footer.php    Public layout (meta, OG, JSON-LD, nav, footer)
@@ -156,7 +157,7 @@ Required PHP extensions: `pdo_mysql`, `mbstring`, `fileinfo`, `openssl`, `json`,
 │   ├── img/episodes/             12 episode key-art SVGs
 │   ├── img/articles/             16 explainer illustration SVGs
 │   ├── img/products/             7 product illustration SVGs
-│   └── uploads/                  Admin uploads (writable, PHP execution disabled)
+│   └── uploads/                  Admin uploads — images in YYYY/MM/, videos in videos/YYYY/MM/ (writable, PHP execution disabled)
 ├── database/
 │   ├── schema.sql                Tables, indexes, foreign keys
 │   └── seed.sql                  Categories, 12 episodes, chapters, sources, 16 articles, products, demo orders, subscribers, messages, donations, social links, announcements, settings, demo admins
@@ -240,10 +241,12 @@ Generate `APP_KEY` with `php -r "echo bin2hex(random_bytes(32));"`.
 **With PHP's built-in server (clean URLs supported through `router.php`):**
 
 ```bash
-php -S 127.0.0.1:8000 router.php
+php -d upload_max_filesize=2G -d post_max_size=2G -S 127.0.0.1:8000 router.php
 ```
 
 Open <http://localhost:8000>.
+
+The `-d` flags raise PHP's default 2 MB upload ceiling so episode videos can be uploaded locally; omit them if you only work with images. On Apache/LiteSpeed/Nginx the web server serves uploaded videos directly with native HTTP range support, so seeking works without PHP.
 
 **With Apache/XAMPP/Laragon:** point the document root at the project folder (or a subfolder with `RewriteBase /subfolder/` set in `.htaccess`, and `APP_URL` matching). `mod_rewrite` must be enabled. The bundled `.htaccess` handles clean URLs, the 404 page, caching and compression.
 
@@ -299,7 +302,7 @@ Real environment variables take precedence over `.env`; `.env` takes precedence 
 | `admin_users` | Admin accounts: username, email, `password_hash` (bcrypt/Argon2), name, role, last_login |
 | `admin_login_attempts` | Login throttling log (IP hash, username, success flag, timestamp) |
 | `categories` | Episode categories (name, slug, description, accent colour, order) |
-| `episodes` | Documentaries: number, title, slug, descriptions, summary, body, duration, publish date, video URL/provider, thumbnail, featured flag, status, AI disclosure, credits, SEO fields |
+| `episodes` | Documentaries: number, title, slug, descriptions, summary, body, duration, publish date, video URL/provider (`youtube`, `vimeo`, `self` — including uploaded files under `assets/uploads/videos/`), thumbnail, featured flag, status, AI disclosure, credits, SEO fields |
 | `episode_chapters` | Chapters per episode (start seconds, title, summary) |
 | `episode_sources` | Numbered sources per episode (title, publisher, URL, order) |
 | `article_categories` | Explainer types (Country Guides, Timelines, Maps & Data, Glossary, How It Works) |
@@ -325,7 +328,8 @@ All tables use `utf8mb4`, InnoDB and foreign keys where relevant. Unique slugs p
 - **Login throttling:** failed attempts are recorded in `admin_login_attempts` keyed by HMAC-SHA256 of the client IP (using `APP_KEY`) and the submitted username; lockout after `LOGIN_MAX_ATTEMPTS` within `LOGIN_LOCKOUT_MINUTES`.
 - **Sessions:** HttpOnly, SameSite=Lax, Secure on HTTPS, strict mode, `session_regenerate_id` on login, idle timeout.
 - **CSRF:** every state-changing form carries `csrf_field()` and is verified with `hash_equals`. Expired tokens produce a styled 419 page (or an inline error for handlers that redirect).
-- **Uploads:** JPEG/PNG/WebP only, verified with `finfo` + `getimagesize`, 3 MB limit, random filenames, stored under `assets/uploads/YYYY/MM/` (PHP execution denied there by `.htaccess`).
+- **Uploads:** images are JPEG/PNG/WebP only, verified with `finfo` + `getimagesize`, 3 MB limit, stored under `assets/uploads/YYYY/MM/`. Episode videos are MP4/M4V/WebM/OGV/MOV, verified with `finfo` (the client-supplied type is never trusted; the stored extension comes from the detected MIME), random filenames, stored under `assets/uploads/videos/YYYY/MM/`, capped by `uploads.video_max_bytes` (1 GB default, `UPLOAD_VIDEO_MAX_MB`) and by PHP's `upload_max_filesize` / `post_max_size`. PHP execution is disabled in `assets/uploads/` by `.htaccess`, and the dev router streams video with HTTP range support.
+- **Episode video uploads:** in **Admin → Episodes → Video source**, pick a file with *Upload a video from your computer* and save — the episode page plays it in the built-in HTML5 player with your thumbnail as poster, and `VideoObject` structured data points at the uploaded file. Uploading a new file replaces (and deletes) the previous upload; ticking *Remove uploaded video* reverts to the URL field or the placeholder player. A YouTube/Vimeo/direct URL still works as before and is used whenever no file is uploaded.
 - **Slug helper:** typing a title fills the slug until you edit the slug manually; duplicates are resolved automatically.
 - **HTML body fields:** run through a DOM allowlist sanitizer (headings, paragraphs, lists, links with safe schemes, quotes, emphasis, tables, code, images) before saving.
 - **CSV export:** BOM + escaped fields, and cells beginning with `=`, `+`, `-`, `@`, tab or carriage return are neutralised to prevent spreadsheet formula injection.
@@ -435,7 +439,7 @@ Everything below is intentionally a working preview and is labelled in the inter
 - Password hashing (`password_hash`/`password_verify`), login throttling, idle timeout, session hardening, session regeneration on login and password change.
 - Role-based access control on every admin page; 403 page for unauthorised roles.
 - Content-Security-Policy with per-request nonce for JSON-LD, plus `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` and HSTS on HTTPS.
-- Safe uploads, private directory `.htaccess` denies, PHP execution disabled in `assets/uploads/`.
+- Safe uploads (images and videos validated server-side with `finfo`, random names, size caps, `nosniff`), private directory `.htaccess` denies, PHP execution disabled in `assets/uploads/`.
 - Honeypot fields on public forms, plus a 20-second rate limit on the contact form.
 - HTML body sanitizer for admin-entered rich text (DOM allowlist; strips scripts, event handlers and unsafe URLs).
 - CSV export formula-injection protection.
@@ -464,7 +468,7 @@ Full checklist: [docs/SECURITY-CHECKLIST.md](docs/SECURITY-CHECKLIST.md).
 ## 14. Maintenance notes
 
 - **Logs:** `storage/logs/php-error.log` (make the folder writable by PHP; never inside the web root if you can avoid it, or rely on the included `.htaccess` deny).
-- **Uploads:** back up `assets/uploads/` and `database/` on the same schedule. Uploaded files are not stored in the database.
+- **Uploads:** back up `assets/uploads/` (including `assets/uploads/videos/`) and `database/` on the same schedule. Uploaded files are not stored in the database. Video uploads need generous PHP limits (`upload_max_filesize`, `post_max_size`, `max_execution_time`, `max_input_time`) and, on Nginx, `client_max_body_size` — see [docs/DEPLOYMENT-CHECKLIST.md](docs/DEPLOYMENT-CHECKLIST.md).
 - **Updates:** keep PHP, MySQL/MariaDB and the OS patched; review admin accounts quarterly.
 - **Migrations:** schema changes should be applied to staging first; `schema.sql` is destructive by design.
 - **Cache busting:** `asset()` appends `?v=<mtime>` automatically, so browsers pick up CSS/JS/image changes on the next request. Bump `CACHE_VERSION` in `sw.js` for the service-worker precache.

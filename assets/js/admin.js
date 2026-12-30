@@ -166,4 +166,58 @@
         form.addEventListener('change', update);
         update();
     })();
+
+    /* ------------------------------------------------------- Video upload helper */
+    (function () {
+        var inputs = $$('input[type="file"][data-video-file]');
+        if (!inputs.length) { return; }
+
+        function formatBytes(bytes) {
+            if (bytes >= 1073741824) { return (bytes / 1073741824).toFixed(2) + ' GB'; }
+            if (bytes >= 1048576) { return (bytes / 1048576).toFixed(1) + ' MB'; }
+            if (bytes >= 1024) { return Math.round(bytes / 1024) + ' KB'; }
+            return bytes + ' B';
+        }
+
+        inputs.forEach(function (input) {
+            var form = input.form;
+            var info = (form && $('[data-video-file-info]', form)) || $('[data-video-file-info]');
+            var maxBytes = parseInt(input.getAttribute('data-max-bytes') || '0', 10);
+            var maxLabel = input.getAttribute('data-max-label') || '';
+            var defaultText = info ? info.textContent : '';
+
+            function refresh() {
+                var file = input.files && input.files[0];
+                if (!info) { return; }
+                info.classList.remove('is-warning');
+                input.setCustomValidity('');
+                if (!file) {
+                    info.textContent = defaultText;
+                    return;
+                }
+                if (maxBytes > 0 && file.size > maxBytes) {
+                    var message = file.name + ' is ' + formatBytes(file.size) + ' — larger than this server\'s '
+                        + (maxLabel || 'upload') + ' limit. Choose a smaller file or raise the upload limit.';
+                    info.textContent = message;
+                    info.classList.add('is-warning');
+                    input.setCustomValidity(message);
+                } else {
+                    info.textContent = 'Selected: ' + file.name + ' (' + formatBytes(file.size) + '). Save the episode to finish uploading.';
+                }
+            }
+
+            input.addEventListener('change', refresh);
+            if (form) {
+                form.addEventListener('submit', function (event) {
+                    var file = input.files && input.files[0];
+                    if (file && maxBytes > 0 && file.size > maxBytes) {
+                        event.preventDefault();
+                        refresh();
+                        if (info && info.scrollIntoView) { info.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+                        input.reportValidity();
+                    }
+                });
+            }
+        });
+    })();
 })();

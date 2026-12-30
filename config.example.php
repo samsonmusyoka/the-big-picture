@@ -50,5 +50,13 @@ return [
             'image/png' => 'png',
             'image/webp' => 'webp',
         ],
+        'video_max_bytes' => 1024 * 1024 * 1024,   // episode video uploads (also limited by php.ini)
+        'video_allowed_mimes' => [
+            'video/mp4' => 'mp4',
+            'video/x-m4v' => 'm4v',
+            'video/webm' => 'webm',
+            'video/ogg' => 'ogv',
+            'video/quicktime' => 'mov',
+        ],
     ],
 ];

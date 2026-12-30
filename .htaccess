@@ -94,12 +94,16 @@ ErrorDocument 404 /404.php
 </IfModule>
 
 # PHP session hardening where mod_php is in use (harmless if PHP runs via FPM).
+# Uploaded episode videos need generous limits (match these in php.ini / FPM pool
+# on other hosts). 2G covers most films; lower it if your disk quota is smaller.
 # <IfModule mod_php.c>
 #     php_flag session.cookie_httponly on
 #     php_flag session.use_only_cookies on
 #     php_flag display_errors off
-#     php_value upload_max_filesize 4M
-#     php_value post_max_size 5M
+#     php_value upload_max_filesize 2G
+#     php_value post_max_size 2G
+#     php_value max_execution_time 600
+#     php_value max_input_time 600
 # </IfModule>
 
 # ---------------------------------------------------------------------------
@@ -117,6 +121,10 @@ ErrorDocument 404 /404.php
     ExpiresByType application/javascript "access plus 1 week"
     ExpiresByType text/javascript "access plus 1 week"
     ExpiresByType application/manifest+json "access plus 1 week"
+    ExpiresByType video/mp4 "access plus 1 month"
+    ExpiresByType video/webm "access plus 1 month"
+    ExpiresByType video/ogg "access plus 1 month"
+    ExpiresByType video/quicktime "access plus 1 month"
     ExpiresByType text/html "access plus 0 seconds"
 </IfModule>
 
@@ -126,6 +134,9 @@ ErrorDocument 404 /404.php
     </FilesMatch>
     <FilesMatch "\.(css|js)$">
         Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+    <FilesMatch "\.(mp4|m4v|webm|ogv|ogg|mov)$">
+        Header set Cache-Control "public, max-age=2592000"
     </FilesMatch>
 </IfModule>
 
@@ -144,6 +155,10 @@ ErrorDocument 404 /404.php
 <IfModule mod_mime.c>
     AddType image/svg+xml .svg
     AddType image/webp .webp
+    AddType video/mp4 .mp4 .m4v
+    AddType video/webm .webm
+    AddType video/ogg .ogv .ogg
+    AddType video/quicktime .mov
     AddType application/manifest+json .webmanifest
     AddType font/woff2 .woff2
 </IfModule>

@@ -52,5 +52,13 @@ return [
             'image/png' => 'png',
             'image/webp' => 'webp',
         ],
+        'video_max_bytes' => (int) env('UPLOAD_VIDEO_MAX_MB', 1024) * 1024 * 1024,
+        'video_allowed_mimes' => [
+            'video/mp4' => 'mp4',
+            'video/x-m4v' => 'm4v',
+            'video/webm' => 'webm',
+            'video/ogg' => 'ogv',
+            'video/quicktime' => 'mov',
+        ],
     ],
 ];

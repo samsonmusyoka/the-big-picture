@@ -13,6 +13,7 @@ Covers shared hosting (cPanel/Plesk), a VPS (Ubuntu + Nginx + PHP-FPM + MariaDB)
 - ☐ `APP_KEY` generated for production (not reused from staging).
 - ☐ All demo admin passwords changed or demo accounts removed; real admin account created.
 - ☐ Real emails, video URLs, social links, Patreon/BMC URLs set in the admin panel, and **Admin → Announcements** reviewed (replace or unpublish the seeded demo notices; the old **Site settings → Announcement** field is only a fallback bar when no announcement is live).
+- ☐ If you will self-host episode videos, raise PHP upload limits (`upload_max_filesize`, `post_max_size`, `max_execution_time`, `max_input_time`), the web-server body limit (Nginx `client_max_body_size` / Apache `LimitRequestBody`) and `upload_tmp_dir` disk space; the PHP defaults (2M/8M) reject video uploads.
 - ☐ `robots.txt` sitemap host updated to the production domain.
 - ☐ Legal/policy pages reviewed and dated.
 
@@ -40,7 +41,7 @@ Not supported as-is: hosts that disable `.htaccess` **and** do not let you edit 
 4. **Configure.** Create `.env` in the project root (File Manager → New File) with production values, or copy `config.example.php` over `config.php` and edit it.
    - If the site is in a subfolder, set `RewriteBase /subfolder/` in `.htaccess` and include the subfolder in `APP_URL`.
 5. **Set permissions.** Files `644`, folders `755`; make `storage/logs/`, `storage/cache/` and `assets/uploads/` writable (`755` is usually enough on suPHP/PHP-FPM; `775` if needed — never `777`).
-6. **PHP version & extensions.** In *MultiPHP Manager* select PHP 8.2+; in *MultiPHP INI Editor* enable `pdo_mysql`, `mbstring`, `fileinfo`, `openssl`; set `upload_max_filesize = 4M`, `post_max_size = 5M`, `display_errors = Off`.
+6. **PHP version & extensions.** In *MultiPHP Manager* select PHP 8.2+; in *MultiPHP INI Editor* enable `pdo_mysql`, `mbstring`, `fileinfo`, `openssl`; set `display_errors = Off`, `upload_max_filesize = 2G`, `post_max_size = 2G`, `max_execution_time = 600`, `max_input_time = 600` (drop the size limits to `4M`/`5M` if you will only upload images).
 7. **SSL.** Run *AutoSSL* / Let's Encrypt; enable *Force HTTPS Redirect* (or uncomment the HTTPS rules in `.htaccess`).
 8. **Clean URLs check.** Visit `/about` (not `/about.php`), `/documentary/south-sudan-independent-but-at-peace`, `/admin/` and a bad URL (expect the styled 404).
 9. **Cron (optional).** Schedule a daily DB backup script via cPanel Cron if your host does not include backups.
@@ -113,7 +114,7 @@ server {
     root /var/www/thebigpicture;
     index index.php;
     charset utf-8;
-    client_max_body_size 5m;
+    client_max_body_size 2g;          # episode video uploads; lower to 5m if images only
 
     ssl_certificate     /etc/letsencrypt/live/thebigpicture.example/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/thebigpicture.example/privkey.pem;
@@ -137,6 +138,13 @@ server {
         expires 30d;
         add_header Cache-Control "public, max-age=2592000";
         access_log off;
+        try_files $uri =404;
+    }
+    # Uploaded videos: served directly by Nginx with native HTTP range support.
+    location ~* \.(mp4|m4v|webm|ogv|ogg|mov)$ {
+        expires 30d;
+        add_header Cache-Control "public, max-age=2592000";
+        add_header X-Content-Type-Options "nosniff";
         try_files $uri =404;
     }
     location = /sw.js { add_header Cache-Control "no-cache, max-age=0, must-revalidate"; }
@@ -197,7 +205,7 @@ sudo ufw allow 'Nginx Full'
 sudo ufw enable
 ```
 
-`/etc/php/8.3/fpm/php.ini`: `expose_php = Off`, `display_errors = Off`, `log_errors = On`, `upload_max_filesize = 4M`, `post_max_size = 5M`, `opcache.enable = 1`, `opcache.validate_timestamps = 1` (or 0 + reload FPM on deploy).
+`/etc/php/8.3/fpm/php.ini`: `expose_php = Off`, `display_errors = Off`, `log_errors = On`, `upload_max_filesize = 2G`, `post_max_size = 2G`, `max_execution_time = 600`, `max_input_time = 600`, `opcache.enable = 1`, `opcache.validate_timestamps = 1` (or 0 + reload FPM on deploy). Make sure `upload_tmp_dir` (often `/tmp`) has room for the largest video you expect — PHP buffers the whole upload there before the app moves it. Lower the size limits to `4M`/`5M` if the site only uploads images.
 
 ### 3.7 Backups (cron)
 
@@ -227,10 +235,11 @@ cp .env.example .env            # APP_ENV=development, APP_DEBUG=true, APP_URL=h
 mysql -u root -e "CREATE DATABASE IF NOT EXISTS the_big_picture CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 mysql -u root the_big_picture < database/schema.sql
 mysql -u root the_big_picture < database/seed.sql
-php -S 127.0.0.1:8000 router.php
+php -d upload_max_filesize=2G -d post_max_size=2G -S 127.0.0.1:8000 router.php
 ```
 
 - `router.php` mirrors the `.htaccess` routes and blocks private folders on the built-in server.
+- `router.php` also streams uploaded videos from `assets/uploads/videos/` through `includes/stream.php` so seeking works (PHP's built-in server ignores `Range` for static files). Apache/Nginx serve those files directly with range support.
 - The service worker and clipboard features need a secure context: `http://localhost` and `http://127.0.0.1` qualify; other hosts need HTTPS.
 - When pulling schema changes, re-run `schema.sql` (destructive) followed by `seed.sql` in development only.
 
@@ -252,6 +261,7 @@ php -S 127.0.0.1:8000 router.php
 - ☐ Admin login works for each role; unauthorised pages return 403; logout works; lockout appears after repeated wrong passwords.
 - ☐ Admin CRUD: create/edit/delete an episode with chapter + source + thumbnail upload; create an explainer; edit a product with image; update order status; read and delete a message; export subscribers CSV; update settings.
 - ☐ Uploaded images display and live under `assets/uploads/YYYY/MM/`.
+- ☐ Episode video upload: upload an MP4 in **Admin → Episodes → Video source**, save, open the public episode page and confirm the film plays and seeks in the built-in player; the file lives under `assets/uploads/videos/YYYY/MM/`. If the upload fails with a size message, raise the PHP/web-server limits above.
 - ☐ `storage/logs/php-error.log` has no new warnings/notices after the click-through.
 - ☐ Security headers present and private paths return 403/404 (run the script in [SECURITY-CHECKLIST.md](SECURITY-CHECKLIST.md) §9).
 - ☐ PageSpeed Insights mobile check on home, a documentary and an explainer.

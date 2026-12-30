@@ -13,6 +13,7 @@ storage/uploads/*
 # User uploads (keep the folder, ignore its contents)
 assets/uploads/*
 !assets/uploads/.gitkeep
+!assets/uploads/.htaccess
 
 # OS / editor noise
 .DS_Store

@@ -36,7 +36,8 @@ Use this checklist before launch, after any infrastructure change, and at least 
 - ✅ All output escaped with `e()`; JSON-LD encoded with `JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT`.
 - ✅ All queries use PDO prepared statements with native prepares (`ATTR_EMULATE_PREPARES=false`).
 - ✅ Admin rich-text content sanitized through a DOM allowlist before storage.
-- ✅ Uploads restricted to JPEG/PNG/WebP, verified by `finfo` + `getimagesize`, 3 MB cap, random names, stored under `assets/uploads/YYYY/MM/`.
+- ✅ Image uploads restricted to JPEG/PNG/WebP, verified by `finfo` + `getimagesize`, 3 MB cap, random names, stored under `assets/uploads/YYYY/MM/`.
+- ✅ Episode video uploads restricted to MP4/M4V/WebM/OGV/MOV: extension allowlist, MIME verified with `finfo` (client-supplied type ignored, stored extension comes from the detected MIME), size capped by config and PHP limits, random names, stored under `assets/uploads/videos/YYYY/MM/` where `.htaccess` denies script execution.
 - ✅ Honeypot fields on contact, newsletter, support and checkout forms; contact form has a 20-second rate limit per session.
 - ✅ CSV export neutralises cells beginning with `=`, `+`, `-`, `@`, tab or carriage return.
 - ☐ Test the contact and newsletter forms from a phone/incognito window on the live domain.
@@ -51,7 +52,7 @@ Use this checklist before launch, after any infrastructure change, and at least 
 - ☐ After connecting any new third-party service (analytics, embeds, payments, fonts), update the CSP deliberately — never add `unsafe-inline` or `*`.
 - ☐ Verify headers on the live server: `curl -I https://your-domain/` and check with <https://securityheaders.com>.
 - ☐ Confirm `/.env`, `/config.php`, `/router.php`, `/database/schema.sql`, `/includes/functions.php`, `/storage/logs/php-error.log`, `/README.md` all return 403 or 404 (not file contents).
-- ☐ Confirm `assets/uploads/` does not execute PHP (upload a `.php` file attempt through admin should be rejected; direct access to any `.php` under uploads must be denied).
+- ☐ Confirm `assets/uploads/` does not execute PHP (upload a `.php` file attempt through admin should be rejected for both images and videos; direct access to any `.php` under uploads must be denied, and `assets/uploads/.htaccess` must be present on the server).
 
 ## 5. Server & filesystem
 
@@ -62,7 +63,7 @@ Use this checklist before launch, after any infrastructure change, and at least 
 - ☐ Disable PHP execution in any other upload/cache directories at the server level.
 - ☐ Disable unused PHP functions if your host allows (`exec`, `shell_exec`, `proc_open`, `popen`, `dl`, `show_source`) and turn off `allow_url_fopen`/`allow_url_include` if nothing needs them.
 - ☐ Set `expose_php = Off`, `display_errors = Off`, `log_errors = On` in `php.ini`.
-- ☐ Set `upload_max_filesize` ≥ 4M and `post_max_size` ≥ 5M so admin image uploads work.
+- ☐ Set `upload_max_filesize` ≥ 4M and `post_max_size` ≥ 5M so admin image uploads work; raise both (plus `max_execution_time`/`max_input_time` and the web-server body limit) only as far as needed for episode videos, and keep `upload_tmp_dir` on a disk with enough space.
 
 ## 6. Data protection & privacy
 

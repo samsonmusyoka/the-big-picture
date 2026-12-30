@@ -22,14 +22,25 @@ $shareTitle = $episode['title'] . ' — The Big Picture';
 /* Build the player source according to the configured provider/URL. */
 $embedUrl = '';
 $directVideo = '';
+$videoMime = '';
+$videoContentUrl = '';
 $videoUrl = trim((string) ($episode['video_url'] ?? ''));
 if ($videoUrl !== '') {
     if (preg_match('#(?:youtube\.com/(?:watch\?v=|embed/|shorts/)|youtu\.be/)([A-Za-z0-9_-]{6,})#i', $videoUrl, $m)) {
         $embedUrl = 'https://www.youtube-nocookie.com/embed/' . $m[1] . '?rel=0&modestbranding=1';
+        $videoContentUrl = $videoUrl;
     } elseif (preg_match('#vimeo\.com/(?:video/)?(\d+)#i', $videoUrl, $m)) {
         $embedUrl = 'https://player.vimeo.com/video/' . $m[1] . '?dnt=1';
-    } elseif (preg_match('#\.(mp4|webm|ogg)(\?.*)?$#i', $videoUrl)) {
+        $videoContentUrl = $videoUrl;
+    } elseif (is_local_video_path($videoUrl)) {
+        // Uploaded through Admin → Episodes and stored under assets/uploads/videos/.
+        $directVideo = url('/' . ltrim($videoUrl, '/'));
+        $videoMime = video_mime_for_path($videoUrl);
+        $videoContentUrl = $directVideo;
+    } elseif (preg_match('#\.(mp4|m4v|webm|ogv|ogg|mov)(\?.*)?$#i', $videoUrl)) {
         $directVideo = $videoUrl;
+        $videoMime = video_mime_for_path($videoUrl);
+        $videoContentUrl = $videoUrl;
     }
 }
 
@@ -65,8 +76,8 @@ $videoObject = [
 if ($embedUrl !== '') {
     $videoObject['embedUrl'] = $embedUrl;
 }
-if ($videoUrl !== '') {
-    $videoObject['contentUrl'] = $videoUrl;
+if ($videoContentUrl !== '') {
+    $videoObject['contentUrl'] = $videoContentUrl;
 }
 if (!empty($episode['category_name'])) {
     $videoObject['genre'] = $episode['category_name'];
@@ -115,7 +126,7 @@ require ROOT_PATH . '/includes/header.php';
                 <iframe src="<?= e($embedUrl) ?>" title="<?= e($episode['title']) ?>" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
                 <?php elseif ($directVideo !== ''): ?>
                 <video controls preload="metadata" poster="<?= e(image_url($episode['thumbnail'])) ?>" playsinline>
-                    <source src="<?= e($directVideo) ?>" type="video/<?= e(pathinfo((string) parse_url($directVideo, PHP_URL_PATH), PATHINFO_EXTENSION) ?: 'mp4') ?>">
+                    <source src="<?= e($directVideo) ?>" type="<?= e($videoMime !== '' ? $videoMime : 'video/mp4') ?>">
                     Your browser does not support embedded video. <a href="<?= e($directVideo) ?>">Download or open the film</a>.
                 </video>
                 <?php else: ?>
@@ -126,7 +137,7 @@ require ROOT_PATH . '/includes/header.php';
                             <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M8 5.5v13l11-6.5Z"/></svg>
                         </span>
                         <p class="video-placeholder-label">Video embed placeholder</p>
-                        <p class="video-placeholder-text">This launch build ships without a hosted film file. Add the official YouTube, Vimeo or MP4 URL in <strong>Admin → Episodes</strong> to activate the player.</p>
+                        <p class="video-placeholder-text">This launch build ships without a hosted film file. Upload a video file or paste the official YouTube, Vimeo or MP4 URL in <strong>Admin → Episodes</strong> to activate the player.</p>
                     </div>
                 </div>
                 <?php endif; ?>

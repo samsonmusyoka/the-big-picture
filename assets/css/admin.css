@@ -799,3 +799,15 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: 6px; font-
     .ann-type-icon { grid-row: span 2; }
     .ann-type-hint { grid-column: 2; }
 }
+
+/* ---------------------------------------------------------------------------
+   Episode video uploads
+   ------------------------------------------------------------------------- */
+.admin-rule { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
+.video-preview {
+    width: 100%; aspect-ratio: 16 / 9; object-fit: contain;
+    background: #000; border-radius: var(--radius); border: 1px solid var(--line);
+    margin-bottom: 10px;
+}
+.field-hint.is-warning { color: var(--danger); }
+.field-hint code { color: var(--slate); }
